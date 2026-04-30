@@ -60,6 +60,11 @@ from superset.commands.dashboard.exceptions import (
     DashboardCopyError,
     DashboardCreateFailedError,
     DashboardDeleteFailedError,
+    DashboardFilterBookmarkCreateFailedError,
+    DashboardFilterBookmarkDeleteFailedError,
+    DashboardFilterBookmarkForbiddenError,
+    DashboardFilterBookmarkNotFoundError,
+    DashboardFilterBookmarkUpdateFailedError,
     DashboardForbiddenError,
     DashboardInvalidError,
     DashboardNativeFiltersUpdateFailedError,
@@ -78,12 +83,25 @@ from superset.commands.dashboard.update import (
     UpdateDashboardCommand,
     UpdateDashboardNativeFiltersCommand,
 )
+from superset.commands.dashboard.filter_bookmark.create import (
+    CreateDashboardFilterBookmarkCommand,
+)
+from superset.commands.dashboard.filter_bookmark.update import (
+    UpdateDashboardFilterBookmarkCommand,
+)
+from superset.commands.dashboard.filter_bookmark.delete import (
+    DeleteDashboardFilterBookmarkCommand,
+)
+from superset.commands.dashboard.filter_bookmark.get import (
+    GetDashboardFilterBookmarksCommand,
+)
 from superset.commands.database.exceptions import DatasetValidationError
 from superset.commands.exceptions import TagForbiddenError
 from superset.commands.importers.exceptions import NoValidFilesFoundError
 from superset.commands.importers.v1.utils import get_contents_from_bundle
 from superset.constants import MODEL_API_RW_METHOD_PERMISSION_MAP, RouteMethod
 from superset.daos.dashboard import DashboardDAO, EmbeddedDashboardDAO
+from superset.daos.dashboard_filter_bookmark import DashboardFilterBookmarkDAO
 from superset.dashboards.filters import (
     DashboardAccessFilter,
     DashboardCertifiedFilter,
@@ -103,6 +121,9 @@ from superset.dashboards.schemas import (
     DashboardColorsConfigUpdateSchema,
     DashboardCopySchema,
     DashboardDatasetSchema,
+    DashboardFilterBookmarkPostSchema,
+    DashboardFilterBookmarkPutSchema,
+    DashboardFilterBookmarkResponseSchema,
     DashboardGetResponseSchema,
     DashboardNativeFiltersConfigUpdateSchema,
     DashboardPostSchema,
@@ -252,6 +273,11 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
         "put_chart_customizations",
         "put_colors",
         "export_as_example",
+        "get_filter_bookmarks",
+        "get_filter_bookmark",
+        "create_filter_bookmark",
+        "update_filter_bookmark",
+        "delete_filter_bookmark",
     }
     resource_name = "dashboard"
     allow_browser_login = True
