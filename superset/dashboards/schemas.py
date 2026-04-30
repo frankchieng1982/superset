@@ -557,3 +557,98 @@ class CacheScreenshotSchema(Schema):
         fields.List(fields.Str(), validate=lambda x: len(x) == 2), required=False
     )
     permalinkKey = fields.Str(required=False)  # noqa: N815
+
+
+class DashboardFilterBookmarkPostSchema(Schema):
+    name = fields.String(
+        required=True,
+        metadata={"description": "Name of the filter bookmark"},
+        validate=Length(min=1, max=255),
+    )
+    description = fields.String(
+        allow_none=True,
+        metadata={"description": "Optional description of the filter bookmark"},
+    )
+    filterState = fields.Dict(  # noqa: N815
+        keys=fields.Str(),
+        values=fields.Raw(),
+        required=True,
+        metadata={"description": "Native filter state configuration"},
+    )
+    dataMask = fields.Dict(  # noqa: N815
+        keys=fields.Str(),
+        values=fields.Raw(),
+        allow_none=True,
+        metadata={"description": "Data mask including time range and filter values"},
+    )
+    urlParams = fields.List(  # noqa: N815
+        fields.List(fields.Str(), validate=lambda x: len(x) == 2),
+        allow_none=True,
+        metadata={"description": "URL parameters as list of [key, value] pairs"},
+    )
+
+
+class DashboardFilterBookmarkPutSchema(Schema):
+    name = fields.String(
+        allow_none=True,
+        metadata={"description": "Name of the filter bookmark"},
+        validate=Length(min=1, max=255),
+    )
+    description = fields.String(
+        allow_none=True,
+        metadata={"description": "Optional description of the filter bookmark"},
+    )
+    filterState = fields.Dict(  # noqa: N815
+        keys=fields.Str(),
+        values=fields.Raw(),
+        allow_none=True,
+        metadata={"description": "Native filter state configuration"},
+    )
+    dataMask = fields.Dict(  # noqa: N815
+        keys=fields.Str(),
+        values=fields.Raw(),
+        allow_none=True,
+        metadata={"description": "Data mask including time range and filter values"},
+    )
+    urlParams = fields.List(  # noqa: N815
+        fields.List(fields.Str(), validate=lambda x: len(x) == 2),
+        allow_none=True,
+        metadata={"description": "URL parameters as list of [key, value] pairs"},
+    )
+
+
+class DashboardFilterBookmarkResponseSchema(Schema):
+    id = fields.Int(metadata={"description": "Bookmark ID"})
+    uuid = fields.UUID(metadata={"description": "Bookmark UUID"})
+    dashboardId = fields.Int(  # noqa: N815
+        metadata={"description": "Dashboard ID"}, attribute="dashboard_id"
+    )
+    name = fields.String(metadata={"description": "Bookmark name"})
+    description = fields.String(
+        allow_none=True, metadata={"description": "Bookmark description"}
+    )
+    filterState = fields.Dict(  # noqa: N815
+        keys=fields.Str(),
+        values=fields.Raw(),
+        metadata={"description": "Native filter state"},
+        attribute="filter_state",
+    )
+    dataMask = fields.Dict(  # noqa: N815
+        keys=fields.Str(),
+        values=fields.Raw(),
+        allow_none=True,
+        metadata={"description": "Data mask with time range"},
+        attribute="data_mask",
+    )
+    urlParams = fields.List(  # noqa: N815
+        fields.List(fields.Str()),
+        allow_none=True,
+        metadata={"description": "URL parameters"},
+        attribute="url_params",
+    )
+    createdOn = fields.DateTime(  # noqa: N815
+        metadata={"description": "Creation timestamp"}, attribute="created_on"
+    )
+    changedOn = fields.DateTime(  # noqa: N815
+        metadata={"description": "Last modification timestamp"}, attribute="changed_on"
+    )
