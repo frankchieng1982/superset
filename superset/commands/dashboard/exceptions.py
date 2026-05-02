@@ -104,3 +104,30 @@ class DashboardFaveError(CommandInvalidError):
 
 class DashboardUnfaveError(CommandInvalidError):
     message = _("Dashboard cannot be unfavorited.")
+
+
+class DashboardFilterBookmarkInvalidError(CommandInvalidError):
+    message = _("Dashboard filter bookmark parameters are invalid.")
+
+
+class DashboardFilterBookmarkNotFoundError(ObjectNotFoundError):
+    def __init__(
+        self, bookmark_id: Optional[str] = None, exception: Optional[Exception] = None
+    ) -> None:
+        super().__init__("DashboardFilterBookmark", bookmark_id, exception)
+
+
+class DashboardFilterBookmarkCreateFailedError(CreateFailedError):
+    message = _("Dashboard filter bookmark could not be created.")
+
+
+class DashboardFilterBookmarkUpdateFailedError(UpdateFailedError):
+    message = _("Dashboard filter bookmark could not be updated.")
+
+
+class DashboardFilterBookmarkDeleteFailedError(DeleteFailedError):
+    message = _("Dashboard filter bookmark could not be deleted.")
+
+
+class DashboardFilterBookmarkForbiddenError(ForbiddenError):
+    message = _("Access to this dashboard filter bookmark is forbidden.")

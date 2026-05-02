@@ -18,6 +18,11 @@
  */
 import { SupersetClient } from '@superset-ui/core';
 import { logging } from '@apache-superset/core/utils';
+import {
+  DashboardFilterBookmark,
+  DashboardFilterBookmarkCreate,
+  DashboardFilterBookmarkUpdate,
+} from 'src/dashboard/types';
 import { DashboardPermalinkValue } from 'src/dashboard/types';
 
 const assembleEndpoint = (
@@ -84,4 +89,77 @@ export const getPermalinkValue = (key: string) =>
     .catch(err => {
       logging.error(err);
       return null;
+    });
+
+const assembleBookmarkEndpoint = (
+  dashId: string | number,
+  bookmarkId?: number,
+) => {
+  let endpoint = `/api/v1/dashboard/${dashId}/filter_bookmarks`;
+  if (bookmarkId !== undefined) {
+    endpoint = endpoint.concat(`/${bookmarkId}`);
+  }
+  return endpoint;
+};
+
+export const getFilterBookmarks = (dashId: string | number) =>
+  SupersetClient.get({
+    endpoint: assembleBookmarkEndpoint(dashId),
+  })
+    .then(({ json }) => json.result as DashboardFilterBookmark[])
+    .catch(err => {
+      logging.error(err);
+      throw err;
+    });
+
+export const getFilterBookmark = (dashId: string | number, bookmarkId: number) =>
+  SupersetClient.get({
+    endpoint: assembleBookmarkEndpoint(dashId, bookmarkId),
+  })
+    .then(({ json }) => json.result as DashboardFilterBookmark)
+    .catch(err => {
+      logging.error(err);
+      throw err;
+    });
+
+export const createFilterBookmark = (
+  dashId: string | number,
+  data: DashboardFilterBookmarkCreate,
+) =>
+  SupersetClient.post({
+    endpoint: assembleBookmarkEndpoint(dashId),
+    jsonPayload: data,
+  })
+    .then(({ json }) => json.result as DashboardFilterBookmark)
+    .catch(err => {
+      logging.error(err);
+      throw err;
+    });
+
+export const updateFilterBookmark = (
+  dashId: string | number,
+  bookmarkId: number,
+  data: DashboardFilterBookmarkUpdate,
+) =>
+  SupersetClient.put({
+    endpoint: assembleBookmarkEndpoint(dashId, bookmarkId),
+    jsonPayload: data,
+  })
+    .then(({ json }) => json.result as DashboardFilterBookmark)
+    .catch(err => {
+      logging.error(err);
+      throw err;
+    });
+
+export const deleteFilterBookmark = (
+  dashId: string | number,
+  bookmarkId: number,
+) =>
+  SupersetClient.delete({
+    endpoint: assembleBookmarkEndpoint(dashId, bookmarkId),
+  })
+    .then(() => true)
+    .catch(err => {
+      logging.error(err);
+      throw err;
     });
