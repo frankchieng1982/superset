@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 
 from flask_appbuilder import Model
 from sqlalchemy import Column, ForeignKey, Integer, String, Text, UniqueConstraint
@@ -41,7 +42,9 @@ class DashboardFilterBookmark(Model, AuditMixinNullable):
     __table_args__ = (UniqueConstraint("dashboard_id", "user_id", "name"),)
 
     id = Column(Integer, primary_key=True)
-    uuid = Column(UUIDType(binary=True), default=uuid.uuid4, unique=True, nullable=False)
+    uuid = Column(
+        UUIDType(binary=True), default=uuid.uuid4, unique=True, nullable=False
+    )
 
     dashboard_id = Column(
         Integer,
@@ -69,19 +72,19 @@ class DashboardFilterBookmark(Model, AuditMixinNullable):
     _url_params = Column("url_params", Text, nullable=True)
 
     @property
-    def filter_state(self) -> dict[str, any]:
+    def filter_state(self) -> dict[str, Any]:
         return json.loads(self._filter_state) if self._filter_state else {}
 
     @filter_state.setter
-    def filter_state(self, value: dict[str, any]) -> None:
+    def filter_state(self, value: dict[str, Any]) -> None:
         self._filter_state = json.dumps(value)
 
     @property
-    def data_mask(self) -> dict[str, any] | None:
+    def data_mask(self) -> dict[str, Any] | None:
         return json.loads(self._data_mask) if self._data_mask else None
 
     @data_mask.setter
-    def data_mask(self, value: dict[str, any] | None) -> None:
+    def data_mask(self, value: dict[str, Any] | None) -> None:
         self._data_mask = json.dumps(value) if value is not None else None
 
     @property

@@ -74,6 +74,18 @@ from superset.commands.dashboard.exceptions import (
 from superset.commands.dashboard.export import ExportDashboardsCommand
 from superset.commands.dashboard.export_example import ExportExampleCommand
 from superset.commands.dashboard.fave import AddFavoriteDashboardCommand
+from superset.commands.dashboard.filter_bookmark.create import (
+    CreateDashboardFilterBookmarkCommand,
+)
+from superset.commands.dashboard.filter_bookmark.delete import (
+    DeleteDashboardFilterBookmarkCommand,
+)
+from superset.commands.dashboard.filter_bookmark.get import (
+    GetDashboardFilterBookmarksCommand,
+)
+from superset.commands.dashboard.filter_bookmark.update import (
+    UpdateDashboardFilterBookmarkCommand,
+)
 from superset.commands.dashboard.importers.dispatcher import ImportDashboardsCommand
 from superset.commands.dashboard.permalink.create import CreateDashboardPermalinkCommand
 from superset.commands.dashboard.unfave import DelFavoriteDashboardCommand
@@ -82,18 +94,6 @@ from superset.commands.dashboard.update import (
     UpdateDashboardColorsConfigCommand,
     UpdateDashboardCommand,
     UpdateDashboardNativeFiltersCommand,
-)
-from superset.commands.dashboard.filter_bookmark.create import (
-    CreateDashboardFilterBookmarkCommand,
-)
-from superset.commands.dashboard.filter_bookmark.update import (
-    UpdateDashboardFilterBookmarkCommand,
-)
-from superset.commands.dashboard.filter_bookmark.delete import (
-    DeleteDashboardFilterBookmarkCommand,
-)
-from superset.commands.dashboard.filter_bookmark.get import (
-    GetDashboardFilterBookmarksCommand,
 )
 from superset.commands.database.exceptions import DatasetValidationError
 from superset.commands.exceptions import TagForbiddenError
@@ -180,18 +180,23 @@ logger = logging.getLogger(__name__)
 
 
 def with_dashboard(
-    f: Callable[[BaseSupersetModelRestApi, Dashboard], Response],
-) -> Callable[[BaseSupersetModelRestApi, str], Response]:
+    f: Callable[..., Response],
+) -> Callable[..., Response]:
     """
     A decorator that looks up the dashboard by id or slug and passes it to the api.
     Route must include an <id_or_slug> parameter.
     Responds with 403 or 404 without calling the route, if necessary.
     """
 
-    def wraps(self: BaseSupersetModelRestApi, id_or_slug: str) -> Response:
+    def wraps(
+        self: BaseSupersetModelRestApi,
+        id_or_slug: str,
+        *args: Any,
+        **kwargs: Any,
+    ) -> Response:
         try:
             dash = DashboardDAO.get_by_id_or_slug(id_or_slug)
-            return f(self, dash)
+            return f(self, dash, *args, **kwargs)
         except DashboardAccessDeniedError:
             return self.response_403()
         except DashboardNotFoundError:
@@ -423,6 +428,9 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
     tab_schema = TabsPayloadSchema()
     embedded_response_schema = EmbeddedDashboardResponseSchema()
     embedded_config_schema = EmbeddedDashboardConfigSchema()
+    filter_bookmark_post_schema = DashboardFilterBookmarkPostSchema()
+    filter_bookmark_put_schema = DashboardFilterBookmarkPutSchema()
+    filter_bookmark_response_schema = DashboardFilterBookmarkResponseSchema()
 
     base_filters = [
         ["id", DashboardAccessFilter, lambda: []],
@@ -2231,3 +2239,326 @@ class DashboardRestApi(CustomTagsOptimizationMixin, BaseSupersetModelRestApi):
                 ).timestamp(),
             },
         )
+
+    @expose("/<id_or_slug>/filter_bookmarks/", methods=("GET",))
+    @protect()
+    @safe
+    @statsd_metrics
+    @event_logger.log_this_with_context(
+        action=lambda self, *args, **kwargs: (
+            f"{self.__class__.__name__}.get_filter_bookmarks"
+        ),
+        log_to_statsd=False,
+    )
+    @with_dashboard
+    def get_filter_bookmarks(self, dashboard: Dashboard) -> Response:
+        """Get all filter bookmarks for the current user on this dashboard.
+        ---
+        get:
+          summary: Get all filter bookmarks for the current user on this dashboard
+          parameters:
+          - in: path
+            schema:
+              type: string
+            name: id_or_slug
+            description: The dashboard id or slug
+          responses:
+            200:
+              description: List of filter bookmarks
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      result:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/DashboardFilterBookmarkResponseSchema'
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+            500:
+              $ref: '#/components/responses/500'
+        """
+        try:
+            bookmarks = GetDashboardFilterBookmarksCommand(dashboard.id).run()
+            return self.response(
+                200,
+                result=self.filter_bookmark_response_schema.dump(bookmarks, many=True),
+            )
+        except DashboardForbiddenError:
+            return self.response_403()
+
+    @expose("/<id_or_slug>/filter_bookmarks/<int:bookmark_id>/", methods=("GET",))
+    @protect()
+    @safe
+    @statsd_metrics
+    @event_logger.log_this_with_context(
+        action=lambda self, *args, **kwargs: (
+            f"{self.__class__.__name__}.get_filter_bookmark"
+        ),
+        log_to_statsd=False,
+    )
+    @with_dashboard
+    def get_filter_bookmark(self, dashboard: Dashboard, bookmark_id: int) -> Response:
+        """Get a specific filter bookmark by id.
+        ---
+        get:
+          summary: Get a specific filter bookmark by id
+          parameters:
+          - in: path
+            schema:
+              type: string
+            name: id_or_slug
+            description: The dashboard id or slug
+          - in: path
+            schema:
+              type: integer
+            name: bookmark_id
+            description: The filter bookmark id
+          responses:
+            200:
+              description: Filter bookmark details
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      result:
+                        $ref: '#/components/schemas/DashboardFilterBookmarkResponseSchema'
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+            500:
+              $ref: '#/components/responses/500'
+        """
+        try:
+            bookmark = DashboardFilterBookmarkDAO.find_by_id_dashboard_and_user(
+                bookmark_id, dashboard.id
+            )
+            if not bookmark:
+                return self.response_404()
+            return self.response(
+                200,
+                result=self.filter_bookmark_response_schema.dump(bookmark),
+            )
+        except DashboardFilterBookmarkForbiddenError:
+            return self.response_403()
+
+    @expose("/<id_or_slug>/filter_bookmarks/", methods=("POST",))
+    @protect()
+    @safe
+    @requires_json
+    @statsd_metrics
+    @event_logger.log_this_with_context(
+        action=lambda self, *args, **kwargs: (
+            f"{self.__class__.__name__}.create_filter_bookmark"
+        ),
+        log_to_statsd=False,
+    )
+    @with_dashboard
+    def create_filter_bookmark(self, dashboard: Dashboard) -> Response:
+        """Create a new filter bookmark for the current user.
+        ---
+        post:
+          summary: Create a new filter bookmark for the current user
+          parameters:
+          - in: path
+            schema:
+              type: string
+            name: id_or_slug
+            description: The dashboard id or slug
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/DashboardFilterBookmarkPostSchema'
+          responses:
+            201:
+              description: Filter bookmark created
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      result:
+                        $ref: '#/components/schemas/DashboardFilterBookmarkResponseSchema'
+            400:
+              $ref: '#/components/responses/400'
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+            422:
+              $ref: '#/components/responses/422'
+            500:
+              $ref: '#/components/responses/500'
+        """
+        try:
+            data = self.filter_bookmark_post_schema.load(request.json)
+        except ValidationError as error:
+            return self.response_400(message=error.messages)
+
+        try:
+            bookmark = CreateDashboardFilterBookmarkCommand(dashboard.id, data).run()
+            return self.response(
+                201,
+                result=self.filter_bookmark_response_schema.dump(bookmark),
+            )
+        except DashboardForbiddenError:
+            return self.response_403()
+        except DashboardFilterBookmarkCreateFailedError as ex:
+            return self.response_422(message=str(ex))
+
+    @expose("/<id_or_slug>/filter_bookmarks/<int:bookmark_id>/", methods=("PUT",))
+    @protect()
+    @safe
+    @requires_json
+    @statsd_metrics
+    @event_logger.log_this_with_context(
+        action=lambda self, *args, **kwargs: (
+            f"{self.__class__.__name__}.update_filter_bookmark"
+        ),
+        log_to_statsd=False,
+    )
+    @with_dashboard
+    def update_filter_bookmark(
+        self, dashboard: Dashboard, bookmark_id: int
+    ) -> Response:
+        """Update an existing filter bookmark.
+        ---
+        put:
+          summary: Update an existing filter bookmark
+          parameters:
+          - in: path
+            schema:
+              type: string
+            name: id_or_slug
+            description: The dashboard id or slug
+          - in: path
+            schema:
+              type: integer
+            name: bookmark_id
+            description: The filter bookmark id
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/DashboardFilterBookmarkPutSchema'
+          responses:
+            200:
+              description: Filter bookmark updated
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      result:
+                        $ref: '#/components/schemas/DashboardFilterBookmarkResponseSchema'
+            400:
+              $ref: '#/components/responses/400'
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+            422:
+              $ref: '#/components/responses/422'
+            500:
+              $ref: '#/components/responses/500'
+        """
+        try:
+            data = self.filter_bookmark_put_schema.load(request.json)
+        except ValidationError as error:
+            return self.response_400(message=error.messages)
+
+        try:
+            bookmark = UpdateDashboardFilterBookmarkCommand(
+                bookmark_id, dashboard.id, data
+            ).run()
+            return self.response(
+                200,
+                result=self.filter_bookmark_response_schema.dump(bookmark),
+            )
+        except DashboardFilterBookmarkNotFoundError:
+            return self.response_404()
+        except DashboardFilterBookmarkForbiddenError:
+            return self.response_403()
+        except DashboardFilterBookmarkUpdateFailedError as ex:
+            return self.response_422(message=str(ex))
+
+    @expose("/<id_or_slug>/filter_bookmarks/<int:bookmark_id>/", methods=("DELETE",))
+    @protect()
+    @safe
+    @statsd_metrics
+    @event_logger.log_this_with_context(
+        action=lambda self, *args, **kwargs: (
+            f"{self.__class__.__name__}.delete_filter_bookmark"
+        ),
+        log_to_statsd=False,
+    )
+    @with_dashboard
+    def delete_filter_bookmark(
+        self, dashboard: Dashboard, bookmark_id: int
+    ) -> Response:
+        """Delete a filter bookmark.
+        ---
+        delete:
+          summary: Delete a filter bookmark
+          parameters:
+          - in: path
+            schema:
+              type: string
+            name: id_or_slug
+            description: The dashboard id or slug
+          - in: path
+            schema:
+              type: integer
+            name: bookmark_id
+            description: The filter bookmark id
+          responses:
+            200:
+              description: Filter bookmark deleted
+              content:
+                application/json:
+                  schema:
+                    type: object
+                    properties:
+                      message:
+                        type: string
+            401:
+              $ref: '#/components/responses/401'
+            403:
+              $ref: '#/components/responses/403'
+            404:
+              $ref: '#/components/responses/404'
+            500:
+              $ref: '#/components/responses/500'
+        """
+        try:
+            DeleteDashboardFilterBookmarkCommand(bookmark_id, dashboard.id).run()
+            return self.response(200, message="OK")
+        except DashboardFilterBookmarkNotFoundError:
+            return self.response_404()
+        except DashboardFilterBookmarkForbiddenError:
+            return self.response_403()
+        except DashboardFilterBookmarkDeleteFailedError as ex:
+            logger.error(
+                "Error deleting filter bookmark %s for dashboard %s: %s",
+                bookmark_id,
+                dashboard.id,
+                str(ex),
+                exc_info=True,
+            )
+            return self.response_422(message=str(ex))

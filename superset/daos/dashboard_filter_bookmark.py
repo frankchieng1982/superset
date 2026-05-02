@@ -52,11 +52,15 @@ class DashboardFilterBookmarkDAO(BaseDAO[DashboardFilterBookmark]):
             user_id = get_user_id()
         if user_id is None:
             return None
-        return db.session.query(DashboardFilterBookmark).filter(
-            DashboardFilterBookmark.id == bookmark_id,
-            DashboardFilterBookmark.dashboard_id == dashboard_id,
-            DashboardFilterBookmark.user_id == user_id,
-        ).one_or_none()
+        return (
+            db.session.query(DashboardFilterBookmark)
+            .filter(
+                DashboardFilterBookmark.id == bookmark_id,
+                DashboardFilterBookmark.dashboard_id == dashboard_id,
+                DashboardFilterBookmark.user_id == user_id,
+            )
+            .one_or_none()
+        )
 
     @classmethod
     def find_by_uuid_dashboard_and_user(
@@ -69,11 +73,15 @@ class DashboardFilterBookmarkDAO(BaseDAO[DashboardFilterBookmark]):
             user_id = get_user_id()
         if user_id is None:
             return None
-        return db.session.query(DashboardFilterBookmark).filter(
-            DashboardFilterBookmark.uuid == bookmark_uuid,
-            DashboardFilterBookmark.dashboard_id == dashboard_id,
-            DashboardFilterBookmark.user_id == user_id,
-        ).one_or_none()
+        return (
+            db.session.query(DashboardFilterBookmark)
+            .filter(
+                DashboardFilterBookmark.uuid == bookmark_uuid,
+                DashboardFilterBookmark.dashboard_id == dashboard_id,
+                DashboardFilterBookmark.user_id == user_id,
+            )
+            .one_or_none()
+        )
 
     @classmethod
     def create(
