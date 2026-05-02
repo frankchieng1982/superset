@@ -16,6 +16,7 @@
 # under the License.
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from flask_babel import lazy_gettext as _
@@ -30,7 +31,6 @@ from superset.commands.dashboard.exceptions import (
 from superset.daos.dashboard import DashboardDAO
 from superset.daos.dashboard_filter_bookmark import DashboardFilterBookmarkDAO
 from superset.models.dashboard_filter_bookmark import DashboardFilterBookmark
-from superset.utils import json
 from superset.utils.core import get_user_id
 from superset.utils.decorators import on_error, transaction
 
@@ -46,8 +46,9 @@ class CreateDashboardFilterBookmarkCommand(BaseCommand):
         self._bookmark: DashboardFilterBookmark | None = None
 
     @transaction(
-        on_error=on_error,
-        reraise=DashboardFilterBookmarkCreateFailedError,
+        on_error=partial(
+            on_error, reraise=DashboardFilterBookmarkCreateFailedError
+        )
     )
     def run(self) -> DashboardFilterBookmark:
         self.validate()

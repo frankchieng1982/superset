@@ -16,6 +16,7 @@
 # under the License.
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from flask_babel import lazy_gettext as _
@@ -27,6 +28,7 @@ from superset.commands.dashboard.exceptions import (
     DashboardFilterBookmarkNotFoundError,
     DashboardFilterBookmarkUpdateFailedError,
 )
+from superset.daos.dashboard import DashboardDAO
 from superset.daos.dashboard_filter_bookmark import DashboardFilterBookmarkDAO
 from superset.models.dashboard_filter_bookmark import DashboardFilterBookmark
 from superset.utils.core import get_user_id
@@ -46,8 +48,9 @@ class UpdateDashboardFilterBookmarkCommand(BaseCommand):
         self._bookmark: DashboardFilterBookmark | None = None
 
     @transaction(
-        on_error=on_error,
-        reraise=DashboardFilterBookmarkUpdateFailedError,
+        on_error=partial(
+            on_error, reraise=DashboardFilterBookmarkUpdateFailedError
+        )
     )
     def run(self) -> DashboardFilterBookmark:
         self.validate()
@@ -60,8 +63,6 @@ class UpdateDashboardFilterBookmarkCommand(BaseCommand):
 
         dashboard_id_int: int
         if isinstance(self._dashboard_id, str):
-            from superset.daos.dashboard import DashboardDAO
-
             dashboard = DashboardDAO.get_by_id_or_slug(self._dashboard_id)
             dashboard_id_int = dashboard.id
         else:
