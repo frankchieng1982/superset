@@ -356,11 +356,44 @@ export type Slice = {
   created_by: { id: number };
 };
 
-export interface SliceEntitiesState {
+export type SliceEntitiesState = {
   slices: Record<number, Slice>;
   isLoading: boolean;
   errorMessage: string | null;
   lastUpdated: number;
+};
+
+export interface DashboardFilterBookmark {
+  id: number;
+  uuid: string;
+  dashboard_id: number;
+  name: string;
+  description?: string;
+  filterState: Record<string, any>;
+  dataMask?: DataMaskStateWithId;
+  urlParams?: UrlParamEntries;
+  created_on: string;
+  changed_on: string;
+  created_by?: {
+    id: number;
+    username: string;
+  };
+}
+
+export interface DashboardFilterBookmarkCreate {
+  name: string;
+  description?: string;
+  filterState: Record<string, any>;
+  dataMask?: DataMaskStateWithId;
+  urlParams?: UrlParamEntries;
+}
+
+export interface DashboardFilterBookmarkUpdate {
+  name?: string;
+  description?: string;
+  filterState?: Record<string, any>;
+  dataMask?: DataMaskStateWithId;
+  urlParams?: UrlParamEntries;
 }
 
 export enum MenuKeys {

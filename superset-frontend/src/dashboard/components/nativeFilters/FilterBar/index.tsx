@@ -43,6 +43,7 @@ import {
 } from '@superset-ui/core';
 import { styled } from '@apache-superset/core/theme';
 import { Constants } from '@superset-ui/core/components';
+import { Flex } from '@superset-ui/core/components/Space';
 import { useHistory } from 'react-router-dom';
 import { updateDataMask, removeDataMask } from 'src/dataMask/actions';
 import {
@@ -74,6 +75,7 @@ import {
 } from './state';
 import { createFilterKey, updateFilterKey } from './keyValue';
 import ActionButtons from './ActionButtons';
+import { FilterBookmarks } from './FilterBookmarks';
 import Horizontal from './Horizontal';
 import Vertical from './Vertical';
 import {
@@ -596,18 +598,25 @@ const FilterBar: FC<FiltersBarProps> = ({
 
   const isInitialized = useInitialization();
 
+  const isUserLoggedIn = !!user?.userId;
+
   const actions = useMemo(
     () => (
-      <ActionButtons
-        filterBarOrientation={orientation}
-        onApply={handleApply}
-        onClearAll={handleClearAll}
-        dataMaskSelected={dataMaskSelected}
-        dataMaskApplied={dataMaskApplied}
-        isApplyDisabled={isApplyDisabled}
-        chartCustomizationItems={chartCustomizationValues}
-        hasOutOfScopeRequiredFilters={hasOutOfScopeRequiredFilters}
-      />
+      <>
+        {isUserLoggedIn && dashboardId && (
+          <FilterBookmarks dashboardId={dashboardId} />
+        )}
+        <ActionButtons
+          filterBarOrientation={orientation}
+          onApply={handleApply}
+          onClearAll={handleClearAll}
+          dataMaskSelected={dataMaskSelected}
+          dataMaskApplied={dataMaskApplied}
+          isApplyDisabled={isApplyDisabled}
+          chartCustomizationItems={chartCustomizationValues}
+          hasOutOfScopeRequiredFilters={hasOutOfScopeRequiredFilters}
+        />
+      </>
     ),
     [
       orientation,
@@ -618,6 +627,8 @@ const FilterBar: FC<FiltersBarProps> = ({
       isApplyDisabled,
       chartCustomizationValues,
       hasOutOfScopeRequiredFilters,
+      isUserLoggedIn,
+      dashboardId,
     ],
   );
 
